@@ -3,7 +3,7 @@ import { File, FileMode, type FileHandle } from 'expo-file-system';
 import * as LegacyFS from 'expo-file-system/legacy';
 import { Album, Asset, requestPermissionsAsync } from 'expo-media-library';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { WebView as WebViewBase, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview';
 
 import LutraEngine from '../../modules/lutra-engine';
@@ -12,6 +12,7 @@ import { tr } from '../i18n';
 import { haptic } from '../lib/haptics';
 import { formatEta } from '../lib/format';
 import { thumbnailAt } from '../lib/media';
+import { recordWin } from '../lib/review';
 import { useExports } from '../store/exports';
 import { useSettings } from '../store/settings';
 import { endRenderActivity, endStaleRenderActivities, startRenderActivity, updateRenderActivity, updateRenderWidget } from '../widgets';
@@ -181,6 +182,11 @@ export function EngineProvider({ children }: { children: ReactNode }) {
       running.current = null;
       s.setActive(null);
       pump();
+      // A whole batch exported cleanly is the win. Ask only in the foreground and when no other job
+      // started right after; otherwise the points wait for the next one.
+      if (!canceled && ok > 0 && ok === recs.length) {
+        recordWin({ points: 2, ask: AppState.currentState === 'active' && running.current === null, delayMs: 1500 });
+      }
     },
     [pump],
   );
